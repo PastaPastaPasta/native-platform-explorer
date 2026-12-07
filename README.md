@@ -1,5 +1,14 @@
 # native-platform-explorer
 
+> **Retired on 18 December 2026.** [Radar](https://explorer.dashhq.org)
+> ([PastaPastaPasta/radar](https://github.com/PastaPastaPasta/radar)) replaces
+> this explorer. explorer-classic.dashhq.org now serves only forwarding pages
+> built by `pnpm build:retired` (`scripts/retire/`). Every page goes to its
+> Radar address, with `?network=testnet` unless the link asked for mainnet,
+> because this explorer defaulted to testnet. Other paths go to Radar home, and
+> `sw.js` removes the old offline worker. `pnpm check:retired` opens every page
+> against live Radar. The app source below is kept for reference.
+
 A client-only Dash Platform explorer, powered only by `@dashevo/evo-sdk`
 (5.0.0-rc.8). No backend, no indexer, no database: the browser talks directly to
 DAPI, verifies proofs locally, and renders live Platform state. Production:
