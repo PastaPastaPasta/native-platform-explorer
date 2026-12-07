@@ -38,6 +38,7 @@ test('a link without a network follows the visitor\'s saved choice, as the explo
   assert.equal(at(`/identity/?id=${ID}`, '', 'mainnet'), `https://explorer.dashhq.org/identity?id=${ID}`);
   assert.equal(at(`/identity/?id=${ID}&network=testnet`, '', 'mainnet'), `https://explorer.dashhq.org/identity?id=${ID}&network=testnet`);
   assert.equal(at('/', '', 'mydevnet'), 'https://explorer.dashhq.org/?network=testnet');
+  assert.equal(at('/?network=', '', 'mainnet'), 'https://explorer.dashhq.org/');
   assert.equal(at('/nope/', '', 'mainnet'), 'https://explorer.dashhq.org/');
 });
 

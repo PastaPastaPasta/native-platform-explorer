@@ -17,7 +17,7 @@ export function radarUrl(href, routes, basePath, storedNetwork) {
   path = path.replace(/\/index\.html$/, '').replace(/\/+$/, '') || '/';
   const known = routes.includes(path);
   const params = new URLSearchParams(known ? url.search : '');
-  const mainnet = (url.searchParams.get('network') ?? storedNetwork) === 'mainnet';
+  const mainnet = (url.searchParams.get('network') || storedNetwork) === 'mainnet';
   params.delete('network');
   if (!mainnet) params.set('network', 'testnet');
   const query = params.toString();

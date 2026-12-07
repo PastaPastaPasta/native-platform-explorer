@@ -72,7 +72,13 @@ function serve(swSource) {
       return res.end('<title>probe</title>');
     }
     let file = path.join(out, decodeURIComponent(pathname));
-    if (existsSync(file) && statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (existsSync(file) && statSync(file).isDirectory()) {
+      if (!pathname.endsWith('/')) {
+        res.writeHead(301, { location: `${pathname}/${new URL(req.url, 'http://x').search}` });
+        return res.end();
+      }
+      file = path.join(file, 'index.html');
+    }
     const found = file.startsWith(out) && existsSync(file);
     res.writeHead(found ? 200 : 404, { 'content-type': 'text/html' });
     res.end(readFileSync(found ? file : path.join(out, '404.html')));
@@ -81,14 +87,26 @@ function serve(swSource) {
 }
 
 async function land(page, url) {
-  const radar = page.waitForResponse((r) => r.url().startsWith('https://explorer.dashhq.org/') && r.request().isNavigationRequest() && r.status() < 300, { timeout: 30_000 });
-  await page.goto(url, { waitUntil: 'commit' });
-  const status = (await radar).status();
-  await page.waitForFunction(() => /(^|· )Radar$/.test(document.title) && document.querySelector('main h1, main [data-page]'), null, { timeout: 30_000 });
+  let last = null;
+  const seen = (r) => {
+    if (r.url().startsWith('https://explorer.dashhq.org/') && r.request().isNavigationRequest()) last = r;
+  };
+  page.on('response', seen);
+  try {
+    await page.goto(url, { waitUntil: 'commit' });
+    await page.waitForURL((u) => u.hostname === 'explorer.dashhq.org', { timeout: 30_000 });
+    await page.waitForFunction(() => /(^|· )Radar$/.test(document.title) && document.querySelector('main h1, main [data-page]'), null, { timeout: 30_000 });
+  } catch (error) {
+    const seenRadar = last ? `${last.status()} ${last.url()}` : 'no Radar response';
+    throw new Error(`${error.message.split('\n')[0]} (${seenRadar})`);
+  } finally {
+    page.off('response', seen);
+  }
+  if (!last || last.status() >= 300) throw new Error(`Radar answered ${last ? last.status() : 'nothing'}`);
   const final = new URL(page.url());
   const notFound = await page.locator('[data-page="not-found"]').count();
   const title = (await page.title()).replace(/\s+/g, ' ');
-  return { final, notFound, title, status };
+  return { final, notFound, title, status: last.status() };
 }
 
 const missing = exportedRoutes().filter((route) => !SAMPLES[route]);
@@ -105,7 +123,7 @@ const rows = [];
 try {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const check = async (address, wantPath, wantNetwork = address.includes('network=mainnet') ? null : 'testnet') => {
+  const attempt = async (address, wantPath, wantNetwork) => {
     const problems = [];
     let landed = '';
     try {
@@ -115,10 +133,20 @@ try {
       if (final.pathname !== wantPath) problems.push(`expected ${wantPath}`);
       if (final.searchParams.get('network') !== wantNetwork) problems.push(`network=${final.searchParams.get('network')}`);
     } catch (error) {
-      problems.push(error.message.split('\n')[0]);
+      problems.push(error.message);
+    }
+    return { problems, landed };
+  };
+  // A live site can drop one request; a page fails only if a second try fails too.
+  const check = async (address, wantPath, wantNetwork = address.includes('network=mainnet') ? null : 'testnet') => {
+    let { problems, landed } = await attempt(address, wantPath, wantNetwork);
+    let note = '';
+    if (problems.length) {
+      note = `  (retried after: ${problems.join('; ')})`;
+      ({ problems, landed } = await attempt(address, wantPath, wantNetwork));
     }
     if (problems.length) failures += 1;
-    rows.push(`${problems.length ? 'FAIL' : 'ok  '} ${address}\n       → ${landed}${problems.length ? `  [${problems.join('; ')}]` : ''}`);
+    rows.push(`${problems.length ? 'FAIL' : 'ok  '} ${address}\n       → ${landed}${problems.length ? `  [${problems.join('; ')}]` : note}`);
   };
   for (const route of exportedRoutes()) for (const [address, want] of SAMPLES[route]) await check(address, want);
   for (const [address, want] of UNKNOWN) await check(address, want);
