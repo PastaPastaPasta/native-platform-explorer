@@ -137,12 +137,13 @@ try {
     }
     return { problems, landed };
   };
-  // A live site can drop one request; a page fails only if a second try fails too.
+  // A live site can drop or rate-limit (429) a request; a page fails only if a second try, 10 s later, fails too.
   const check = async (address, wantPath, wantNetwork = address.includes('network=mainnet') ? null : 'testnet') => {
     let { problems, landed } = await attempt(address, wantPath, wantNetwork);
     let note = '';
     if (problems.length) {
       note = `  (retried after: ${problems.join('; ')})`;
+      await page.waitForTimeout(10_000);
       ({ problems, landed } = await attempt(address, wantPath, wantNetwork));
     }
     if (problems.length) failures += 1;
