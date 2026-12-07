@@ -2,7 +2,7 @@
  * Builds the retired explorer-classic.dashhq.org: every page the explorer
  * exported (src/app/**\/page.tsx) becomes a page that forwards to its Radar
  * address (radar-url.mjs), 404.html sends every other path to Radar's home,
- * and sw.js removes the old offline worker.
+ * and sw.js is the offline worker's kill switch (scripts/sw/unregister.js).
  */
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,8 +23,33 @@ export function exportedRoutes(appDir = path.join(root, 'src/app')) {
 
 const home = 'https://explorer.dashhq.org/?network=testnet';
 
+/* Inlined into each page. A browser the old offline worker still controls
+ * unregisters it and drops its caches on the way out (the worker only updates
+ * to the kill switch at the browser's next update check), waiting at most
+ * 500 ms for that. */
+function forward(target) {
+  let gone = false;
+  const go = () => {
+    if (!gone) location.replace(target);
+    gone = true;
+  };
+  let workers;
+  try {
+    workers = navigator.serviceWorker;
+  } catch {}
+  if (!workers) return go();
+  setTimeout(go, 500);
+  const caches = typeof self.caches === 'undefined' ? null : self.caches;
+  Promise.all([
+    workers.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))),
+    caches && caches.keys().then((names) => Promise.all(names.filter((n) => n.startsWith('npe:')).map((n) => caches.delete(n)))),
+  ]).catch(() => undefined).finally(go);
+}
+
 export function retiredPage(routes, basePath) {
-  const script = `location.replace((${radarUrl})(location.href, ${JSON.stringify(routes)}, ${JSON.stringify(basePath)}));`;
+  const stored = `(() => { try { return localStorage.getItem('npe:network'); } catch { return null; } })()`;
+  const target = `(${radarUrl})(location.href, ${JSON.stringify(routes)}, ${JSON.stringify(basePath)}, ${stored})`;
+  const script = `(${forward})(${target});`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -53,7 +78,7 @@ export function buildRetiredSite(outDir, { routes = exportedRoutes(), basePath =
   }
   writeFileSync(path.join(outDir, '404.html'), page);
   writeFileSync(path.join(outDir, '.nojekyll'), '');
-  copyFileSync(path.join(here, 'sw.js'), path.join(outDir, 'sw.js'));
+  copyFileSync(path.join(here, '../sw/unregister.js'), path.join(outDir, 'sw.js'));
   return routes;
 }
 

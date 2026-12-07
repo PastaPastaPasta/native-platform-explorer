@@ -2,7 +2,7 @@
  * End-to-end check of the retired site against live Radar: serves out/ the way
  * GitHub Pages does, opens a sample address for every exported page (and a few
  * unknown ones) in Chromium, follows the forward and Radar's own redirect, and
- * checks the page Radar shows. Then checks that a browser still running the old
+ * checks that Radar shows the expected page on the expected network. Then checks that a browser still running the old
  * offline worker is moved to Radar on its next visit.
  *
  *   node scripts/retire/build-retired-site.mjs && node scripts/retire/check-live.mjs
@@ -18,46 +18,47 @@ const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ou
 const ID = 'GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec';
 const HASH = 'a'.repeat(64);
 
+// Each exported page: sample addresses and the Radar path each must end on.
 const SAMPLES = {
-  '/': ['/', '/?network=mainnet'],
-  '/about': ['/about/'],
-  '/address': ['/address/', '/address/?addr=tdash1kz9mzv2qqtq0dmqakzhcvj7wkuyhx3f2dhkzc2'],
-  '/broadcast': ['/broadcast/', `/broadcast/?identity=${ID}`],
-  '/contract': ['/contract/', `/contract/?id=${ID}`, `/contract/?id=${ID}&tab=documents&network=mainnet`],
-  '/contract/document': [`/contract/document/?id=${ID}&type=domain&docId=${ID}&tab=history`],
-  '/contract/documents': [`/contract/documents/?id=${ID}&type=domain&where=${encodeURIComponent('[["normalizedParentDomainName","==","dash"]]')}&order=normalizedLabel:asc`],
-  '/contract/token': [`/contract/token/?id=${ID}&position=0`],
-  '/dpns': ['/dpns/', '/dpns/?name=dash.dash'],
-  '/dpns/search': ['/dpns/search/'],
-  '/epoch': ['/epoch/'],
-  '/epoch/detail': ['/epoch/detail/?index=5'],
-  '/epoch/history': ['/epoch/history/'],
-  '/evonode': ['/evonode/', `/evonode/?proTxHash=${HASH}`],
-  '/governance/contested': ['/governance/contested/'],
-  '/governance/contested/detail': [`/governance/contested/detail/?contract=${ID}&docType=domain&indexName=parentNameAndLabel&indexValues=${encodeURIComponent('["dash","alice"]')}`],
-  '/governance/polls': ['/governance/polls/?window=7d'],
-  '/groups': [`/groups/?contractId=${ID}`],
-  '/groups/detail': [`/groups/detail/?contractId=${ID}&position=0`],
-  '/identity': ['/identity/', `/identity/?id=${ID}&tab=keys`],
-  '/identity/lookup': ['/identity/lookup/'],
-  '/network/credits': ['/network/credits/'],
-  '/network/protocol': ['/network/protocol/'],
-  '/network/quorums': ['/network/quorums/'],
-  '/network/shielded': ['/network/shielded/'],
-  '/network/status': ['/network/status/', '/network/status/?network=mainnet'],
-  '/offline': ['/offline/'],
-  '/query': ['/query/'],
-  '/saved': ['/saved/'],
-  '/sdk-reference': ['/sdk-reference/'],
-  '/search': ['/search/?q=dash'],
-  '/settings': ['/settings/'],
-  '/state-transition': ['/state-transition/', `/state-transition/?hash=${HASH}`],
-  '/token': ['/token/', `/token/?id=${ID}&tab=holders`],
-  '/token/holders': [`/token/holders/?id=${ID}`],
-  '/tools': ['/tools/', '/tools/?tool=proof'],
-  '/wallet': ['/wallet/'],
+  '/': [['/', '/'], ['/?network=mainnet', '/']],
+  '/about': [['/about/', '/about']],
+  '/address': [['/address/', '/platform'], ['/address/?addr=tdash1kz9mzv2qqtq0dmqakzhcvj7wkuyhx3f2dhkzc2', '/platform-address/tdash1kz9mzv2qqtq0dmqakzhcvj7wkuyhx3f2dhkzc2']],
+  '/broadcast': [['/broadcast/', '/about'], [`/broadcast/?identity=${ID}`, `/identity/${ID}`]],
+  '/contract': [['/contract/', '/contracts'], [`/contract/?id=${ID}`, `/contract/${ID}`], [`/contract/?id=${ID}&tab=documents&network=mainnet`, `/contract/${ID}`]],
+  '/contract/document': [[`/contract/document/?id=${ID}&type=domain&docId=${ID}&tab=history`, `/document/${ID}/domain/${ID}`]],
+  '/contract/documents': [[`/contract/documents/?id=${ID}&type=domain&where=${encodeURIComponent('[["normalizedParentDomainName","==","dash"]]')}&order=normalizedLabel:asc`, `/contract/${ID}/documents/domain`]],
+  '/contract/token': [[`/contract/token/?id=${ID}&position=0`, `/contract/${ID}`]],
+  '/dpns': [['/dpns/', '/names'], ['/dpns/?name=dash.dash', '/name/dash']],
+  '/dpns/search': [['/dpns/search/', '/names']],
+  '/epoch': [['/epoch/', '/epochs']],
+  '/epoch/detail': [['/epoch/detail/?index=5', '/epoch/5']],
+  '/epoch/history': [['/epoch/history/', '/epochs']],
+  '/evonode': [['/evonode/', '/masternodes'], [`/evonode/?proTxHash=${HASH}`, `/mn/${HASH}`]],
+  '/governance/contested': [['/governance/contested/', '/contests']],
+  '/governance/contested/detail': [[`/governance/contested/detail/?contract=${ID}&docType=domain&indexName=parentNameAndLabel&indexValues=${encodeURIComponent('["dash","alice"]')}`, '/contest/alice']],
+  '/governance/polls': [['/governance/polls/?window=7d', '/polls']],
+  '/groups': [[`/groups/?contractId=${ID}`, `/groups/${ID}`]],
+  '/groups/detail': [[`/groups/detail/?contractId=${ID}&position=0`, `/group/${ID}/0`]],
+  '/identity': [['/identity/', '/identities'], [`/identity/?id=${ID}&tab=keys`, `/identity/${ID}`]],
+  '/identity/lookup': [['/identity/lookup/', '/identity/lookup']],
+  '/network/credits': [['/network/credits/', '/credits']],
+  '/network/protocol': [['/network/protocol/', '/protocol']],
+  '/network/quorums': [['/network/quorums/', '/quorums']],
+  '/network/shielded': [['/network/shielded/', '/shielded']],
+  '/network/status': [['/network/status/', '/status'], ['/network/status/?network=mainnet', '/status']],
+  '/offline': [['/offline/', '/offline']],
+  '/query': [['/query/', '/query']],
+  '/saved': [['/saved/', '/saved']],
+  '/sdk-reference': [['/sdk-reference/', '/sdk-reference']],
+  '/search': [['/search/?q=dash', '/search']],
+  '/settings': [['/settings/', '/settings']],
+  '/state-transition': [['/state-transition/', '/platform/txs'], [`/state-transition/?hash=${HASH}`, `/platform/tx/${HASH}`]],
+  '/token': [['/token/', '/tokens'], [`/token/?id=${ID}&tab=holders`, `/token/${ID}`]],
+  '/token/holders': [[`/token/holders/?id=${ID}`, `/token/${ID}/holders`]],
+  '/tools': [['/tools/', '/tools/transition'], ['/tools/?tool=proof', '/tools/proof']],
+  '/wallet': [['/wallet/', '/about']],
 };
-const UNKNOWN = ['/not-a-page/', `/identity/${ID}`, '/_next/static/chunks/main.js'];
+const UNKNOWN = [['/not-a-page/', '/'], [`/identity/${ID}`, '/'], ['/_next/static/chunks/main.js', '/']];
 
 function serve(swSource) {
   const server = http.createServer((req, res) => {
@@ -80,13 +81,14 @@ function serve(swSource) {
 }
 
 async function land(page, url) {
-  const response = await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForURL((u) => u.hostname === 'explorer.dashhq.org', { timeout: 30_000 });
-  await page.waitForSelector('main [data-page], main h1', { timeout: 30_000 }).catch(() => undefined);
+  const radar = page.waitForResponse((r) => r.url().startsWith('https://explorer.dashhq.org/') && r.request().isNavigationRequest() && r.status() < 300, { timeout: 30_000 });
+  await page.goto(url, { waitUntil: 'commit' });
+  const status = (await radar).status();
+  await page.waitForFunction(() => /(^|· )Radar$/.test(document.title) && document.querySelector('main h1, main [data-page]'), null, { timeout: 30_000 });
   const final = new URL(page.url());
   const notFound = await page.locator('[data-page="not-found"]').count();
   const title = (await page.title()).replace(/\s+/g, ' ');
-  return { final, notFound, title, status: response?.status() };
+  return { final, notFound, title, status };
 }
 
 const missing = exportedRoutes().filter((route) => !SAMPLES[route]);
@@ -103,24 +105,35 @@ const rows = [];
 try {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const check = async (address, wantHome) => {
-    const { final, notFound, title } = await land(page, origin + address);
-    const wantNetwork = address.includes('network=mainnet') ? null : 'testnet';
+  const check = async (address, wantPath, wantNetwork = address.includes('network=mainnet') ? null : 'testnet') => {
     const problems = [];
-    if (notFound) problems.push('Radar page not found');
-    if (final.searchParams.get('network') !== wantNetwork) problems.push(`network=${final.searchParams.get('network')}`);
-    if (wantHome && final.pathname !== '/') problems.push('not Radar home');
+    let landed = '';
+    try {
+      const { final, notFound, title, status } = await land(page, origin + address);
+      landed = `${final.pathname}${final.search}  ${status} "${title}"`;
+      if (notFound) problems.push('Radar page not found');
+      if (final.pathname !== wantPath) problems.push(`expected ${wantPath}`);
+      if (final.searchParams.get('network') !== wantNetwork) problems.push(`network=${final.searchParams.get('network')}`);
+    } catch (error) {
+      problems.push(error.message.split('\n')[0]);
+    }
     if (problems.length) failures += 1;
-    rows.push(`${problems.length ? 'FAIL' : 'ok  '} ${address}\n       → ${final.pathname}${final.search}  "${title}"${problems.length ? `  [${problems.join('; ')}]` : ''}`);
+    rows.push(`${problems.length ? 'FAIL' : 'ok  '} ${address}\n       → ${landed}${problems.length ? `  [${problems.join('; ')}]` : ''}`);
   };
-  for (const route of exportedRoutes()) for (const address of SAMPLES[route]) await check(address, false);
-  for (const address of UNKNOWN) await check(address, true);
+  for (const route of exportedRoutes()) for (const [address, want] of SAMPLES[route]) await check(address, want);
+  for (const [address, want] of UNKNOWN) await check(address, want);
+  // A visitor whose saved choice was mainnet follows a link that names no network.
+  await page.goto(`${origin}/probe/`);
+  await page.evaluate(() => localStorage.setItem('npe:network', 'mainnet'));
+  await check(`/identity/?id=${ID}`, `/identity/${ID}`, null);
+  await check(`/identity/?id=${ID}&network=testnet`, `/identity/${ID}`, 'testnet');
   await context.close();
 
-  // A browser the old worker controls: it serves the cached explorer until the new sw.js retires it.
+  // A browser the old worker controls (network first for pages, like scripts/sw/service-worker.js, with the
+  // cache as the offline fallback): the next visit loads the forwarding page and the kill switch retires the worker.
   swSource = () => `self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', (e) => { if (e.request.mode === 'navigate') e.respondWith(new Response('<title>old explorer</title>old', { headers: { 'content-type': 'text/html' } })); });`;
+self.addEventListener('fetch', (e) => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => new Response('<title>old explorer</title>old', { headers: { 'content-type': 'text/html' } }))); });`;
   const old = await browser.newContext();
   const tab = await old.newPage();
   await tab.route('https://explorer.dashhq.org/**', (r) => r.abort());
@@ -132,12 +145,13 @@ self.addEventListener('fetch', (e) => { if (e.request.mode === 'navigate') e.res
     await navigator.serviceWorker.ready;
   });
   await tab.reload();
-  await tab.waitForFunction(() => document.title === 'old explorer', null, { timeout: 10_000 });
+  if (!(await tab.evaluate(() => Boolean(navigator.serviceWorker.controller)))) throw new Error('old worker did not take control');
   swSource = () => retiredWorker;
   const radarRequest = tab.waitForRequest((r) => r.url().startsWith('https://explorer.dashhq.org/'), { timeout: 20_000 });
   await tab.goto(`${origin}/identity/?id=${ID}`).catch(() => undefined);
   const forwarded = (await radarRequest).url();
   await tab.goto(`${origin}/probe/`);
+  await tab.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration('/')), null, { timeout: 15_000 }).catch(() => undefined);
   const left = await tab.evaluate(async () => ({ title: document.title, caches: await caches.keys(), registered: Boolean(await navigator.serviceWorker.getRegistration('/')) }));
   const swOk = forwarded === `https://explorer.dashhq.org/identity?id=${ID}&network=testnet` && left.title === 'probe' && !left.registered && left.caches.length === 0;
   if (!swOk) failures += 1;
