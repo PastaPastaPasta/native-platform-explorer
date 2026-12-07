@@ -21,7 +21,7 @@ const HASH = 'a'.repeat(64);
 // Each exported page: sample addresses and the Radar path each must end on.
 const SAMPLES = {
   '/': [['/', '/'], ['/?network=mainnet', '/']],
-  '/about': [['/about/', '/about']],
+  '/about': [['/about/', '/about'], ['/about', '/about']],
   '/address': [['/address/', '/platform'], ['/address/?addr=tdash1kz9mzv2qqtq0dmqakzhcvj7wkuyhx3f2dhkzc2', '/platform-address/tdash1kz9mzv2qqtq0dmqakzhcvj7wkuyhx3f2dhkzc2']],
   '/broadcast': [['/broadcast/', '/about'], [`/broadcast/?identity=${ID}`, `/identity/${ID}`]],
   '/contract': [['/contract/', '/contracts'], [`/contract/?id=${ID}`, `/contract/${ID}`], [`/contract/?id=${ID}&tab=documents&network=mainnet`, `/contract/${ID}`]],
@@ -39,7 +39,7 @@ const SAMPLES = {
   '/governance/polls': [['/governance/polls/?window=7d', '/polls']],
   '/groups': [[`/groups/?contractId=${ID}`, `/groups/${ID}`]],
   '/groups/detail': [[`/groups/detail/?contractId=${ID}&position=0`, `/group/${ID}/0`]],
-  '/identity': [['/identity/', '/identities'], [`/identity/?id=${ID}&tab=keys`, `/identity/${ID}`]],
+  '/identity': [['/identity/', '/identities'], [`/identity/?id=${ID}&tab=keys`, `/identity/${ID}`], [`/identity?id=${ID}`, `/identity/${ID}`]],
   '/identity/lookup': [['/identity/lookup/', '/identity/lookup']],
   '/network/credits': [['/network/credits/', '/credits']],
   '/network/protocol': [['/network/protocol/', '/protocol']],
@@ -94,7 +94,7 @@ async function land(page, url) {
   page.on('response', seen);
   try {
     await page.goto(url, { waitUntil: 'commit' });
-    await page.waitForURL((u) => u.hostname === 'explorer.dashhq.org', { timeout: 30_000 });
+    await page.waitForURL((u) => u.hostname === 'explorer.dashhq.org', { timeout: 30_000, waitUntil: 'commit' });
     await page.waitForFunction(() => /(^|· )Radar$/.test(document.title) && document.querySelector('main h1, main [data-page]'), null, { timeout: 30_000 });
   } catch (error) {
     const seenRadar = last ? `${last.status()} ${last.url()}` : 'no Radar response';
