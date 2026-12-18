@@ -21,7 +21,10 @@
     "verify:integrity": "node scripts/verify-integrity.mjs",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "serve": "serve out"
+    "serve": "serve out",
+    "build:retired": "node scripts/retire/build-retired-site.mjs",
+    "test:retired": "node --test scripts/__tests__/retired-site.test.mjs",
+    "check:retired": "node scripts/retire/check-live.mjs"
   },
   "dependencies": {
     "@chakra-ui/icons": "^2.1.1",
